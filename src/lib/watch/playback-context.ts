@@ -49,6 +49,24 @@ export function parseVideoId(
 	return { contentId, season: undefined, episode: undefined };
 }
 
+/** The meta's own season/episode for one video, when the context lists it:
+ *  some addons spell episode ids per season (kitsu:48649:12 is S2E12), and
+ *  parseVideoId's single-suffix fallback would save those as season 1.
+ *  `episodeRow` defaults a missing number to 0, so only a real pair counts. */
+export function metaEpisodeSlot(
+	episodes: readonly {
+		videoId: string;
+		season: number;
+		episode: number;
+	}[],
+	videoId: string,
+): { season: number; episode: number } | null {
+	const listed = episodes.find((episode) => episode.videoId === videoId);
+	return listed && listed.season > 0 && listed.episode > 0
+		? { season: listed.season, episode: listed.episode }
+		: null;
+}
+
 /** The server-side progress-key format: `contentId` or `contentId_s{S}e{E}`. */
 export function progressKey(
 	contentId: string,
@@ -254,7 +272,8 @@ const slotKey = (
 type VideoIndex = ReturnType<typeof indexVideos>;
 
 /** Content ids the videos live under, `SxEy` → every video listed there, and
- *  each video's own `SxEy`s (meta fields and its parsed id). */
+ *  each video's own `SxEy` (its meta fields, or — when the meta names none —
+ *  the id it parses to). */
 function indexVideos(type: string, videos: readonly MetaVideo[]) {
 	const contentIds = new Set<string>();
 	const bySlot = new Map<string, string[]>();
@@ -262,10 +281,15 @@ function indexVideos(type: string, videos: readonly MetaVideo[]) {
 	for (const video of videos) {
 		const parsed = parseVideoId(type, video.id);
 		contentIds.add(parsed.contentId);
-		const slots = [
-			slotKey(video.season, video.episode),
-			slotKey(parsed.season, parsed.episode),
-		];
+		// The meta's own season/episode win. Some addons merge a show's seasons
+		// under separate provider entries whose episode ids carry a single
+		// trailing number (kitsu:48649:12 is season 2 episode 12), and
+		// parseVideoId reads that as season 1 : indexing the parsed slot as
+		// well would let a season 1 history entry mark the same-numbered
+		// season 2 episode watched. The parsed id is the fallback only when
+		// the meta names no slot.
+		const own = slotKey(video.season, video.episode);
+		const slots = own ? [own] : [slotKey(parsed.season, parsed.episode)];
 		slotsOf.set(video.id, slots);
 		for (const key of new Set(slots)) {
 			if (key) {
