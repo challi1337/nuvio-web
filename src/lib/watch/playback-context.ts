@@ -49,16 +49,20 @@ export function parseVideoId(
 	return { contentId, season: undefined, episode: undefined };
 }
 
+/** One episode in the playback context's list: its video id and the meta's
+ *  own season/episode. */
+export interface MetaEpisode {
+	videoId: string;
+	season: number;
+	episode: number;
+}
+
 /** The meta's own season/episode for one video, when the context lists it:
  *  some addons spell episode ids per season (kitsu:48649:12 is S2E12), and
  *  parseVideoId's single-suffix fallback would save those as season 1.
  *  `episodeRow` defaults a missing number to 0, so only a real pair counts. */
 export function metaEpisodeSlot(
-	episodes: readonly {
-		videoId: string;
-		season: number;
-		episode: number;
-	}[],
+	episodes: readonly MetaEpisode[],
 	videoId: string,
 ): { season: number; episode: number } | null {
 	const listed = episodes.find((episode) => episode.videoId === videoId);
@@ -281,13 +285,8 @@ function indexVideos(type: string, videos: readonly MetaVideo[]) {
 	for (const video of videos) {
 		const parsed = parseVideoId(type, video.id);
 		contentIds.add(parsed.contentId);
-		// The meta's own season/episode win. Some addons merge a show's seasons
-		// under separate provider entries whose episode ids carry a single
-		// trailing number (kitsu:48649:12 is season 2 episode 12), and
-		// parseVideoId reads that as season 1 : indexing the parsed slot as
-		// well would let a season 1 history entry mark the same-numbered
-		// season 2 episode watched. The parsed id is the fallback only when
-		// the meta names no slot.
+		// Meta's own season/episode win; the parsed id's slot is only the
+		// fallback when the meta names none.
 		const own = slotKey(video.season, video.episode);
 		const slots = own ? [own] : [slotKey(parsed.season, parsed.episode)];
 		slotsOf.set(video.id, slots);

@@ -172,7 +172,7 @@ export async function pullContinueWatching(
  *  S2E12), which parses as S1E12. */
 function listedEpisode(
 	row: Pick<ProgressRecord, "contentType" | "videoId" | "season" | "episode">,
-	videos: NonNullable<Meta["videos"]> | undefined,
+	videos: Meta["videos"],
 ): Pick<ProgressRecord, "season" | "episode"> {
 	const listed =
 		row.contentType === "series" && videos
