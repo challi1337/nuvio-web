@@ -174,14 +174,16 @@ function listedEpisode(
 	row: Pick<ProgressRecord, "contentType" | "videoId" | "season" | "episode">,
 	videos: Meta["videos"],
 ): Pick<ProgressRecord, "season" | "episode"> {
-	const listed =
-		row.contentType === "series" && videos
-			? videos.find((video) => video.id === row.videoId)
-			: undefined;
-	return {
-		season: listed?.season ?? row.season,
-		episode: listed?.episode ?? row.episode,
-	};
+	if (row.contentType === "series" && videos) {
+		const listed = videos.find((video) => video.id === row.videoId);
+		if (listed) {
+			return {
+				season: listed.season ?? row.season,
+				episode: listed.episode ?? row.episode,
+			};
+		}
+	}
+	return { season: row.season, episode: row.episode };
 }
 
 /**
